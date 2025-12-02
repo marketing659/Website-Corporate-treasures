@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Corporate Treasures Atlas</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Chosen Palette: Warm Neutrals & Deep Accents -->
+    <!-- 
+        Background: Orange-50 (Parchment/Paper feel)
+        Text: Slate-800 (Ink)
+        Primary Accent: Amber-600 (Gold/Treasure)
+        Secondary Accent: Slate-600 (Stone)
+        Chart Colors: Red (Hot) and Blue (New)
+    -->
+
+    <!-- Application Structure Plan: 
+         1. Hero Section: Sets the narrative tone.
+         2. Control Deck: Filters for exploring by Brand (Houses), Hot items, or New items.
+         3. Main Viewport:
+            - 'Grid Mode': Shows summary cards for Brands or Products.
+            - 'Chapter Mode': Detailed view of a single Brand. 
+              Contains:
+                - Narrative Text.
+                - Product Cards (Hot vs New).
+                - Analytical Radar Chart (comparing attributes).
+         4. Data Model: JS Array of Objects containing all text and inferred numerical stats for charts.
+    -->
+
+    <!-- Visualization & Content Choices:
+         - Source Info: Brand narratives and product descriptions.
+         - Goal: Inform & Compare.
+         - Viz Method: Radar Charts (Chart.js) for product attribute comparison.
+         - Interaction: Click-to-open chapters, Filter buttons, Hover effects on charts.
+         - Justification: Radar charts are excellent for comparing qualitative profiles (e.g., Luxury vs Utility) of two distinct items (Hot vs New).
+         - Library: Chart.js (Canvas).
+    -->
+    
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Lato:wght@300;400;700&display=swap');
+
+        body {
+            font-family: 'Lato', sans-serif;
+            background-color: #fffbf0; /* Warm parchment */
+        }
+
+        h1, h2, h3, .serif-font {
+            font-family: 'Playfair Display', serif;
+        }
+
+        /* Chart Container Styling - Mandatory Requirements */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px; /* Constraint for larger screens */
+            margin-left: auto;
+            margin-right: auto;
+            height: 350px; /* Default height */
+            max-height: 400px;
+        }
+
+        @media (max-width: 640px) {
+            .chart-container {
+                height: 300px; /* Smaller height for mobile */
+            }
+        }
+
+        .card-shadow {
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+        }
+
+        .card-shadow:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+
+        /* Custom Scrollbar for inner content if needed */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #d1d5db; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #9ca3af; 
+        }
+    </style>
+</head>
+<body class="text-slate-800 flex flex-col min-h-screen">
+
+    <!-- Header / Hero -->
+    <header class="bg-white border-b border-amber-100 py-8 px-4 text-center relative shadow-sm">
+        <div class="max-w-4xl mx-auto">
+            <h1 class="text-4xl md:text-5xl font-bold text-slate-900 mb-4 tracking-tight">The Grand Tour of Corporate Treasures</h1>
+            <p class="text-lg text-slate-600 italic max-w-2xl mx-auto leading-relaxed">
+                "Welcome to the Vast Kingdom of Promotional Goods. Here, five mighty houses hold treasures both old and new. 
+                Explore the legends and discover the innovations."
+            </p>
+        </div>
+    </header>
+
+    <!-- Navigation / Controls -->
+    <nav class="sticky top-0 z-50 bg-[#fffbf0]/95 backdrop-blur-sm border-b border-amber-200/50 py-4 px-4 shadow-sm">
+        <div class="max-w-6xl mx-auto flex flex-wrap justify-center gap-4" id="nav-controls">
+            <button onclick="app.showDashboard()" class="px-6 py-2 rounded-full font-semibold transition-colors bg-slate-800 text-white hover:bg-slate-700 shadow-md">
+                Map of Houses
+            </button>
+            <button onclick="app.filterBy('HOT')" class="px-6 py-2 rounded-full font-semibold transition-colors bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 hover:border-rose-300">
+                🔥 Hot Legends
+            </button>
+            <button onclick="app.filterBy('NEW')" class="px-6 py-2 rounded-full font-semibold transition-colors bg-white border border-sky-200 text-sky-600 hover:bg-sky-50 hover:border-sky-300">
+                ✨ New Discoveries
+            </button>
+        </div>
+    </nav>
+
+    <!-- Main Content Area -->
+    <main class="flex-grow container mx-auto px-4 py-8 max-w-6xl">
+        
+        <!-- Contextual Intro Paragraph -->
+        <div id="section-intro" class="mb-8 text-center max-w-3xl mx-auto hidden">
+            <!-- Populated by JS -->
+        </div>
+
+        <!-- Dashboard Grid View -->
+        <div id="dashboard-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            <!-- Cards Injected via JS -->
+        </div>
+
+        <!-- Single Chapter Detail View -->
+        <div id="chapter-view" class="hidden animate-fade-in">
+            <div class="mb-6">
+                <button onclick="app.showDashboard()" class="text-amber-700 font-bold hover:underline flex items-center gap-2">
+                    <span>&#8592;</span> Back to Map
+                </button>
+            </div>
+            
+            <!-- Chapter Header -->
+            <div id="chapter-header" class="mb-10 text-center border-b-2 border-amber-100 pb-8">
+                <h2 id="chapter-title" class="text-4xl font-bold mb-3 text-slate-900"></h2>
+                <p id="chapter-subtitle" class="text-xl text-amber-700 italic font-serif"></p>
+                <p id="chapter-desc" class="mt-4 text-slate-600 max-w-3xl mx-auto leading-relaxed"></p>
+            </div>
+
+            <!-- Content Split: Product Cards & Chart -->
+            <div class="flex flex-col lg:flex-row gap-12">
+                
+                <!-- Product Column -->
+                <div class="lg:w-1/2 space-y-8">
+                    <h3 class="text-2xl font-bold border-l-4 border-slate-800 pl-4 mb-6">The Artifacts</h3>
+                    
+                    <!-- Hot Product (Reverted to Image Structure) -->
+                    <div class="bg-white p-6 rounded-lg shadow-md border-l-4 border-rose-500 relative overflow-hidden group">
+                        <div class="absolute top-0 right-0 bg-rose-100 text-rose-800 text-xs font-bold px-3 py-1 rounded-bl-lg">HOT 🔥</div>
+                        <!-- Image Container -->
+                        <div class="mb-4 bg-gray-100 rounded-lg overflow-hidden border border-gray-200">
+                            <!-- Image URL will be set by JS -->
+                            <img id="hot-image" class="w-full h-auto object-cover rounded-lg" alt="Hot Product Image" onerror="this.onerror=null; this.src='https://placehold.co/400x300/fecaca/9f1239?text=Image+Unavailable';">
+                        </div>
+                        <h4 id="hot-name" class="text-xl font-bold mb-2 text-rose-700"></h4>
+                        <div class="text-sm text-slate-500 mb-3 uppercase tracking-wide">The Legend</div>
+                        <p id="hot-desc" class="text-slate-700 leading-relaxed"></p>
+                    </div>
+
+                    <!-- New Product (Reverted to Image Structure) -->
+                    <div class="bg-white p-6 rounded-lg shadow-md border-l-4 border-sky-500 relative overflow-hidden group">
+                        <div class="absolute top-0 right-0 bg-sky-100 text-sky-800 text-xs font-bold px-3 py-1 rounded-bl-lg">NEW ✨</div>
+                        <!-- Image Container -->
+                        <div class="mb-4 bg-gray-100 rounded-lg overflow-hidden border border-gray-200">
+                            <!-- Image URL will be set by JS -->
+                            <img id="new-image" class="w-full h-auto object-cover rounded-lg" alt="New Product Image" onerror="this.onerror=null; this.src='https://placehold.co/400x300/bfdbfe/0a498b?text=Image+Unavailable';">
+                        </div>
+                        <h4 id="new-name" class="text-xl font-bold mb-2 text-sky-700"></h4>
+                        <div class="text-sm text-slate-500 mb-3 uppercase tracking-wide">The Discovery</div>
+                        <p id="new-desc" class="text-slate-700 leading-relaxed"></p>
+                    </div>
+                </div>
+
+                <!-- Analysis Column -->
+                <div class="lg:w-1/2">
+                    <div class="bg-white p-6 rounded-xl shadow-lg border border-slate-100">
+                        <h3 class="text-2xl font-bold mb-2 text-center">Attribute Analysis</h3>
+                        <p class="text-sm text-center text-slate-500 mb-6">Comparing the profiles of the Classic (Hot) vs. the Innovation (New).</p>
+                        
+                        <!-- Chart Container (Mandatory Styling Applied) -->
+                        <div class="chart-container">
+                            <canvas id="chapterChart"></canvas>
+                        </div>
+                        
+                        <div class="mt-6 p-4 bg-amber-50 rounded text-sm text-slate-700 italic border border-amber-100">
+                            <strong>Analyst Note:</strong> This radar chart visualizes the inferred strengths of each product based on the storybook descriptions. Use it to see how the brand is evolving—from established utility to modern eco-consciousness or luxury.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <footer class="bg-slate-900 text-slate-300 py-8 mt-12">
+        <div class="container mx-auto px-4 text-center">
+            <p class="mb-2 font-serif text-lg">The Promotional Products Storybook</p>
+            <p class="text-sm text-slate-500">A compilation of Hot Classics & New Innovations.</p>
+        </div>
+    </footer>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // Data Store
+        const storyData = [
+            {
+                id: 'bugatti',
+                name: 'The House of Bugatti',
+                subtitle: 'A Journey in Style',
+                intro: 'The gates of the Bugatti domain swing open, revealing a world where business meets sleek, durable design. Here, the travelers of the world find their perfect companions.',
+                color: 'blue',
+                products: {
+                    hot: {
+                        name: 'The Adrian Backpack',
+                        desc: 'In the bustling halls of the great business centers, one companion stands above the rest. It is the legendary messenger of modern enterprise, cherished for its perfect balance of form and function. For every professional who carries their world on their shoulders, the Adrian is the trusted standard.',
+                        stats: [90, 60, 95, 80, 50], // Utility, Eco, Durability, Style, Innovation
+                        imageUrl: 'https://bugattiwholesale.com/cdn/shop/files/1_ADRIAN_BKP106_BLACK_FRONT_3b3fe068-f4d7-4f08-9f07-6976d7a1eaa0.jpg?v=1757604107&width=600' 
+                    },
+                    new: {
+                        name: 'The Athens 2-Piece Set',
+                        desc: 'A whisper runs through the air about a fresh arrival, promising effortless travel. This coordinated luggage collection is the newest marvel for globetrotters, designed to simplify the journey from the boardroom to the beach. It is the beginning of a new chapter in seamless, stylish transit.',
+                        stats: [85, 40, 85, 95, 90],
+                        imageUrl: 'https://bugattiwholesale.com/cdn/shop/files/1_BUGATTI_ATHENS_LUGGAE_HLG1602_DUO_BLACK.jpg?v=1714710330&width=600'
+                    }
+                }
+            },
+            {
+                id: 'cutter',
+                name: 'Cutter & Buck / Clique',
+                subtitle: 'Performance Meets Comfort',
+                intro: 'Here, in the expansive fields of Cutter & Buck, performance apparel and effortless style reign supreme. Clothing is built for motion, comfort, and a deep commitment to the planet.',
+                color: 'green',
+                products: {
+                    hot: {
+                        name: 'Advantage Refresh Recycled Polo',
+                        desc: 'The quintessential bestseller, favored by champions and executives alike. Its recycled fabric and impeccable pique weave make it the "hot" choice for its comfort, durability, and a confident stride on the golf course or in the office.',
+                        stats: [85, 90, 80, 85, 70],
+                        imageUrl: 'https://s7d4.scene7.com/is/image/CutterBuck/MCK01358_HT_LFS_HG?printres=300&scl=2'
+                    },
+                    new: {
+                        name: 'Clique Tempo Recycled Stretch Softshell Hooded Jacket',
+                        desc: 'The newest technical garment designed for dynamic movement. This softshell jacket combines recycled stretch fabric with a protective hood, offering superior water resistance and breathability for active lifestyles. It represents modern performance and sustainable functionality.',
+                        stats: [95, 85, 90, 80, 90], // High scores for Utility, Durability, and Innovation reflecting technical softshell features
+                        imageUrl: 'https://s7d4.scene7.com/is/image/CutterBuck/LQO00075_BLBG_LFS_HG?printres=300&scl=2'
+                    }
+                }
+            },
+            {
+                id: 'jayline',
+                name: 'The Workshop of Jay-Line',
+                subtitle: 'Everyday Magic and Innovation',
+                intro: 'Stepping into the dynamic workshop, we find a treasure trove of clever, customizable creations that enhance daily life and make brands unforgettable.',
+                color: 'teal',
+                products: {
+                    hot: {
+                        name: 'The Swedish Cloth',
+                        desc: 'A trending, reusable hero! Famed for its extraordinary absorbency and eco-friendliness. It’s the product that everyone is talking about, a popular essential that replaces countless rolls of paper towels.',
+                        stats: [95, 95, 70, 60, 60],
+                        imageUrl: 'https://jay-line.com/wp-content/uploads/2025/09/SwedishCloth-website.jpg' 
+                    },
+                    new: {
+                        name: 'Laundry Detergent Sheets',
+                        desc: 'The latest innovation to simplify life. These dissolvable sheets represent the brand\'s commitment to new, convenient solutions. Compact, mess-free, and perfect for travel or home use.',
+                        stats: [90, 80, 60, 70, 95],
+                        imageUrl: 'https://jay-line.com/wp-content/uploads/2025/07/detergent-1.jpg'
+                    }
+                }
+            },
+            {
+                id: 'kanata',
+                name: 'The Kanata Group',
+                subtitle: 'Luxury and Comfort',
+                intro: 'The home of luxurious, soft textiles, where warmth and customizable style turn houses into homes.',
+                color: 'orange',
+                products: {
+                    hot: {
+                        name: 'The Urban Alpaca Throw',
+                        desc: 'A timeless classic. Its ultimate plushness, blending micro fur with faux alpaca wool, has made it a treasured favorite. It is the epitome of comfort and luxury, ensuring every moment of relaxation is wrapped in prestige.',
+                        stats: [70, 50, 85, 90, 60],
+                        imageUrl: 'https://d207zvy2rsg5b5.cloudfront.net/73D8E985-DDC1-4513-B756-67D3E500A754/Products/Medium/M-Urban5060-2.jpg?20251202T080303.6161962Z'
+                    },
+                    new: {
+                        name: 'EPICOLOR Deluxe Beach Towel',
+                        desc: 'A vibrant new launch making a massive splash. With its generous size (35" x 60") and stunning edge-to-edge sublimation printing, it offers one of the industry\'s largest canvases for custom art.',
+                        stats: [80, 40, 75, 95, 85],
+                        imageUrl: 'https://d207zvy2rsg5b5.cloudfront.net/73D8E985-DDC1-4513-B756-67D3E500A754/Products/Medium/KTCN-3560-3.jpg?20251202T080421.8498113Z'
+                    }
+                }
+            },
+            {
+                id: 'srg',
+                name: 'The SRG Citadel',
+                subtitle: 'Gifts of Distinction',
+                intro: 'Finally, we arrive at the majestic Citadel of SRG, the land of awards, giftware, and high-end recognition pieces.',
+                color: 'indigo',
+                products: {
+                    hot: {
+                        name: 'Swissmar® Bamboo Board & Coasters',
+                        desc: 'This sophisticated set is a highly coveted classic for upscale corporate gifting. Crafted from sustainable bamboo, this board and coaster set embodies practical elegance and environmental consciousness, making it a reliable choice for long-lasting brand presence in the home.',
+                        stats: [85, 70, 80, 90, 65], // Increased Utility, Eco, and Durability scores compared to the Shaker Set
+                        imageUrl: 'https://d2a4od9fu45l0p.cloudfront.net/image/product/xlarge/359ee17ac54b4a0e9860aaee123f366a.jpg'
+                    },
+                    new: {
+                        name: 'Renens Cactus Leather Wallet',
+                        desc: 'Embracing a future of conscious luxury. Crafted from innovative, sustainable cactus leather, this personal accessory marries high-end style with eco-responsibility. A forward-thinking piece.',
+                        stats: [80, 95, 80, 90, 95],
+                        imageUrl: 'https://d2a4od9fu45l0p.cloudfront.net/image/master/xlarge/0da5456f65de40529a00fdf955d20b55.jpg'
+                    }
+                }
+            }
+        ];
+
+        // State Management
+        let currentChart = null;
+
+        // Core Interaction Handling
+        const app = {
+            init: function() {
+                this.showDashboard();
+            },
+
+            // Render the Main Dashboard (The Grid)
+            showDashboard: function() {
+                const grid = document.getElementById('dashboard-grid');
+                const chapterView = document.getElementById('chapter-view');
+                const introSection = document.getElementById('section-intro');
+                
+                // Toggle Views
+                chapterView.classList.add('hidden');
+                grid.classList.remove('hidden');
+                introSection.classList.remove('hidden');
+
+                // Set Intro Text for Dashboard
+                introSection.innerHTML = `
+                    <h2 class="text-2xl font-serif font-bold mb-2">The Map of Houses</h2>
+                    <p class="text-slate-600">Select a House below to open its chapter and reveal the detailed comparison between its Legend and its New Discovery.</p>
+                `;
+
+                grid.innerHTML = ''; // Clear
+
+                storyData.forEach((house, index) => {
+                    const card = document.createElement('div');
+                    card.className = 'bg-white rounded-xl p-6 card-shadow cursor-pointer border border-amber-50 group hover:border-amber-200';
+                    card.onclick = () => app.openChapter(index);
+                    
+                    card.innerHTML = `
+                        <div class="flex items-center justify-between mb-4">
+                            <span class="text-xs font-bold tracking-widest text-slate-400 uppercase">Chapter ${index + 1}</span>
+                            <span class="text-2xl opacity-50 group-hover:opacity-100 group-hover:scale-110 transition-all">🏰</span>
+                        </div>
+                        <h3 class="text-xl font-bold text-slate-800 mb-1 group-hover:text-amber-700 transition-colors">${house.name}</h3>
+                        <p class="text-sm text-amber-600 italic font-serif mb-4">${house.subtitle}</p>
+                        <div class="space-y-2 mt-4">
+                            <div class="flex items-center text-sm text-slate-500">
+                                <span class="w-2 h-2 rounded-full bg-rose-500 mr-2"></span>
+                                <span class="truncate">Hot: ${house.products.hot.name}</span>
+                            </div>
+                            <div class="flex items-center text-sm text-slate-500">
+                                <span class="w-2 h-2 rounded-full bg-sky-500 mr-2"></span>
+                                <span class="truncate">New: ${house.products.new.name}</span>
+                            </div>
+                        </div>
+                        <div class="mt-6 text-center text-amber-700 text-sm font-bold opacity-0 group-hover:opacity-100 transition-opacity">
+                            Open Chapter &rarr;
+                        </div>
+                    `;
+                    grid.appendChild(card);
+                });
+            },
+
+            // Render a Specific Chapter (The Detail View)
+            openChapter: function(index) {
+                const house = storyData[index];
+                const grid = document.getElementById('dashboard-grid');
+                const chapterView = document.getElementById('chapter-view');
+                const introSection = document.getElementById('section-intro');
+
+                // Toggle Views
+                grid.classList.add('hidden');
+                introSection.classList.add('hidden');
+                chapterView.classList.remove('hidden');
+                
+                // Scroll to top
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+
+                // Populate Text
+                document.getElementById('chapter-title').innerText = house.name;
+                document.getElementById('chapter-subtitle').innerText = house.subtitle;
+                document.getElementById('chapter-desc').innerText = house.intro;
+
+                // Populate Products
+                document.getElementById('hot-name').innerText = house.products.hot.name;
+                document.getElementById('hot-desc').innerText = house.products.hot.desc;
+                document.getElementById('hot-image').src = house.products.hot.imageUrl;
+                document.getElementById('hot-image').alt = house.products.hot.name;
+
+
+                document.getElementById('new-name').innerText = house.products.new.name;
+                document.getElementById('new-desc').innerText = house.products.new.desc;
+                document.getElementById('new-image').src = house.products.new.imageUrl;
+                document.getElementById('new-image').alt = house.products.new.name;
+
+
+                // Render Chart
+                this.renderChart(house);
+            },
+
+            // Filtering Functionality for "Hot" and "New" buttons
+            filterBy: function(type) {
+                const grid = document.getElementById('dashboard-grid');
+                const chapterView = document.getElementById('chapter-view');
+                const introSection = document.getElementById('section-intro');
+                
+                chapterView.classList.add('hidden');
+                grid.classList.remove('hidden');
+                introSection.classList.remove('hidden');
+
+                const title = type === 'HOT' ? 'The Legends (Hot Items)' : 'The Discoveries (New Items)';
+                const desc = type === 'HOT' 
+                    ? 'Browsing the most popular, best-selling classics across all houses.' 
+                    : 'Browsing the latest innovations and fresh arrivals across all houses.';
+                const accentColor = type === 'HOT' ? 'text-rose-600' : 'text-sky-600';
+
+                introSection.innerHTML = `
+                    <h2 class="text-2xl font-serif font-bold mb-2 ${accentColor}">${title}</h2>
+                    <p class="text-slate-600">${desc}</p>
+                `;
+
+                grid.innerHTML = '';
+
+                storyData.forEach((house, index) => {
+                    const product = type === 'HOT' ? house.products.hot : house.products.new;
+                    const card = document.createElement('div');
+                    // Style differently for product cards
+                    card.className = `bg-white rounded-xl p-6 card-shadow border-t-4 ${type === 'HOT' ? 'border-rose-400' : 'border-sky-400'}`;
+                    
+                    card.innerHTML = `
+                        <div class="text-xs font-bold text-slate-400 uppercase mb-2">${house.name}</div>
+                        <!-- Image replacement for icon, using direct URL -->
+                        <div class="mb-4 bg-gray-100 rounded-lg overflow-hidden border border-gray-200">
+                            <img src="${product.imageUrl}" class="w-full h-auto object-cover rounded-lg" alt="${product.name}" onerror="this.onerror=null; this.src='https://placehold.co/400x300/${type === 'HOT' ? 'fecaca/9f1239' : 'bfdbfe/0a498b'}?text=Image+Unavailable';">
+                        </div>
+                        <h3 class="text-xl font-bold text-slate-800 mb-3">${product.name}</h3>
+                        <p class="text-slate-600 text-sm leading-relaxed mb-4">${product.desc}</p>
+                        <button onclick="app.openChapter(${index})" class="text-sm font-bold underline ${type === 'HOT' ? 'text-rose-600' : 'text-sky-600'}">
+                            View Full Chapter
+                        </button>
+                    `;
+                    grid.appendChild(card);
+                });
+            },
+
+            // Chart.js Implementation
+            renderChart: function(house) {
+                const ctx = document.getElementById('chapterChart').getContext('2d');
+                
+                // Destroy previous chart if exists
+                if (currentChart) {
+                    currentChart.destroy();
+                }
+
+                // Data for Radar Chart
+                // Axes: Utility, Eco, Durability, Style, Innovation
+                const labels = ['Utility', 'Eco-Impact', 'Durability', 'Style', 'Innovation'];
+
+                currentChart = new Chart(ctx, {
+                    type: 'radar',
+                    data: {
+                        labels: labels,
+                        datasets: [
+                            {
+                                label: 'HOT: ' + house.products.hot.name,
+                                data: house.products.hot.stats,
+                                fill: true,
+                                backgroundColor: 'rgba(244, 63, 94, 0.2)', // Rose-500 low opacity
+                                borderColor: 'rgb(244, 63, 94)',
+                                pointBackgroundColor: 'rgb(244, 63, 94)',
+                                pointBorderColor: '#fff',
+                                pointHoverBackgroundColor: '#fff',
+                                pointHoverBorderColor: 'rgb(244, 63, 94)'
+                            },
+                            {
+                                label: 'NEW: ' + house.products.new.name,
+                                data: house.products.new.stats,
+                                fill: true,
+                                backgroundColor: 'rgba(14, 165, 233, 0.2)', // Sky-500 low opacity
+                                borderColor: 'rgb(14, 165, 233)',
+                                pointBackgroundColor: 'rgb(14, 165, 233)',
+                                pointBorderColor: '#fff',
+                                pointHoverBackgroundColor: '#fff',
+                                pointHoverBorderColor: 'rgb(14, 165, 233)'
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        elements: {
+                            line: {
+                                borderWidth: 3
+                            }
+                        },
+                        scales: {
+                            r: {
+                                angleLines: {
+                                    display: true,
+                                    color: 'rgba(0,0,0,0.1)'
+                                },
+                                suggestedMin: 0,
+                                suggestedMax: 100,
+                                ticks: {
+                                    display: false // Hide numbers for cleaner look
+                                },
+                                pointLabels: {
+                                    font: {
+                                        size: 12,
+                                        family: "'Lato', sans-serif"
+                                    }
+                                }
+                            }
+                        },
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: {
+                                    padding: 20,
+                                    usePointStyle: true
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+        };
+
+        // Initialize App
+        document.addEventListener('DOMContentLoaded', () => {
+            app.init();
+        });
+
+    </script>
+</body>
+</html>
